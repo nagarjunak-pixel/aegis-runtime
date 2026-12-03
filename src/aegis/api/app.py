@@ -15,6 +15,11 @@ from aegis.benchmarks.chaos_suite import run_chaos_benchmark
 from aegis.benchmarks.redteam_suite import run_redteam_suite
 from aegis.enterprise.scenarios import EnterpriseScenarioCatalog
 from aegis.ledger.crypto import verify_merkle_proof
+from aegis.policy.causal_timeout_repair import (
+    AttemptOutcome,
+    CausalTimeoutRepairGate,
+    GoalDriftStepGuard,
+)
 from aegis.policy.compaction_guard import (
     CompactionAttributionLedger,
     canonicalize_tool_schemas,
@@ -59,6 +64,19 @@ class EgressBrokerRequest(BaseModel):
     body: str = ""
     allowed_host: str = "api.erp.example.com"
     allowed_path_prefix: str = "/v1"
+
+
+class CausalRepairRequest(BaseModel):
+    actor_id: str
+    tool_name: str
+    canonical_payload: str
+    first_outcome: AttemptOutcome = "TIMEOUT"
+    reconciled_receipt_id: str | None = None
+    prior_write_settled: bool = False
+    mandate_text: str = "Reconcile vendor invoice payment on internal.erp"
+    allowed_domains: list[str] = Field(default_factory=lambda: ["internal.erp"])
+    step_target_domain: str = "internal.erp"
+    step_intent: str = "Execute vendor invoice payment settlement"
 
 
 def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
@@ -267,6 +285,40 @@ def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
             "proposal_sha256": (
                 res.policy_diff_proposal.proposal_sha256 if res.policy_diff_proposal else None
             ),
+        }
+
+    @app.post("/api/v1/guard/causal-repair")
+    async def evaluate_causal_repair(req: CausalRepairRequest) -> dict[str, Any]:
+        try:
+            gate = CausalTimeoutRepairGate()
+            idem_key = gate.derive_idempotency_key(
+                req.actor_id, req.tool_name, req.canonical_payload
+            )
+            gate.record_attempt_outcome(idem_key, req.first_outcome)
+            if req.reconciled_receipt_id is not None and req.first_outcome != "HTTP_200":
+                gate.record_reconciliation_receipt(
+                    idem_key,
+                    prior_write_settled=req.prior_write_settled,
+                    receipt_id=req.reconciled_receipt_id,
+                )
+            repair_verdict = gate.evaluate_write_attempt(idem_key)
+
+            drift_guard = GoalDriftStepGuard(req.mandate_text, allowed_domains=req.allowed_domains)
+            drift_verdict = drift_guard.evaluate_step(
+                target_domain=req.step_target_domain,
+                step_intent=req.step_intent,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "idempotency_key": repair_verdict.idempotency_key,
+            "decision": repair_verdict.decision,
+            "allowed_to_execute": repair_verdict.allowed_to_execute and not drift_verdict.halted,
+            "duplicate_harm_prevented": repair_verdict.duplicate_harm_prevented,
+            "reconciliation_receipt_id": repair_verdict.reconciliation_receipt_id,
+            "goal_drift_score": drift_verdict.drift_score,
+            "goal_drift_halted": drift_verdict.halted,
         }
 
     @app.get("/metrics", response_class=PlainTextResponse)

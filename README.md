@@ -181,6 +181,11 @@ Long-running coding and finance agents routinely invoke context compaction (`/co
 - **HMAC-SHA256 User-Span Sealing (`CompactionAttributionLedger`):** Authenticates raw human user turns prior to planner ingestion and carries sealed user byte spans verbatim across compaction epochs while presenting compactor summaries strictly as untrusted system context.
 - **Permutation-Invariant Tool Manifests (`canonicalize_tool_schemas`, `arXiv:2611.30259`):** Normalizes MCP tool definitions and `required` parameter sets into a deterministic lexicographical `SHA-256` manifest independent of tool registration order or `PYTHONHASHSEED`.
 
+## v1.3.0 — Policy-Constrained Causal Timeout Repair & Cumulative Goal-Drift Step Guard (`src/aegis/policy/causal_timeout_repair.py`)
+
+- **Policy-Constrained Causal Timeout Repair (`CausalTimeoutRepairGate`, `POST /api/v1/guard/causal-repair`, `arXiv:2612.00565`):** Eliminates duplicate-charge / duplicate-posting hazards when authorized write calls encounter `TIMEOUT` or `HTTP 502..504` responses. Freezes direct retries on `IN_FLIGHT_UNCERTAIN` keys until a read-only settlement reconciliation receipt attests whether the original `idempotency_key` committed on the target ledger.
+- **Cumulative Goal-Drift Step Guard (`GoalDriftStepGuard`, `arXiv:2611.41434`):** Evaluates multi-hop tool steps against the initial task mandate anchor and allowed resource domains, halting trajectories before unauthorized domain pivots or cumulative goal hijacks execute.
+
 ## v1.2.0 — Out-of-Sandbox Credential Broker & Multi-Actor Capability Isolation (`src/aegis/policy/credential_broker.py`)
 
 - **Out-of-Sandbox Secret Broker (`OpaqueSecretBroker`, `POST /api/v1/egress/broker`):** Sandboxed agents receive only HMAC-authenticated opaque handles (`sec_ref://<alias>:<tag>`) in environment variables (`agent_environment_view()`). An external egress supervisor enforces default-deny HTTPS routing, blocks raw, Base64, URL-encoded, and hex-encoded secret exfiltration across headers and bodies, swaps credentials exclusively on allowlisted `(actor_id, host, method, path_prefix)` routes, and emits auditable `PolicyDiffProposal` digests on denied routes without container restarts.
