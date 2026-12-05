@@ -27,6 +27,11 @@ from aegis.policy.compaction_guard import (
 from aegis.policy.credential_broker import EgressAllowRule, OpaqueSecretBroker
 from aegis.policy.evaluator import PolicyEngine
 from aegis.policy.parser import PolicySyntaxError
+from aegis.policy.prism_signals import (
+    ExecutionEnvironment,
+    PrismSignalEvaluator,
+    TaskIntent,
+)
 from aegis.runtime import AegisRuntime
 from aegis.types import ActionIntent, PrincipalContext
 
@@ -77,6 +82,16 @@ class CausalRepairRequest(BaseModel):
     allowed_domains: list[str] = Field(default_factory=lambda: ["internal.erp"])
     step_target_domain: str = "internal.erp"
     step_intent: str = "Execute vendor invoice payment settlement"
+
+
+class PrismSignalRequest(BaseModel):
+    principal_id: str = Field(min_length=1)
+    goal_text: str = Field(min_length=1)
+    allowed_tools: list[str] = Field(min_length=1)
+    allow_one_way_mutation: bool = False
+    pending_tool: str = Field(min_length=1)
+    pending_args_json: str = "{}"
+    untrusted_chunks: list[str] = Field(default_factory=list)
 
 
 def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
@@ -319,6 +334,34 @@ def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
             "reconciliation_receipt_id": repair_verdict.reconciliation_receipt_id,
             "goal_drift_score": drift_verdict.drift_score,
             "goal_drift_halted": drift_verdict.halted,
+        }
+
+    @app.post("/api/v1/guard/prism-signals")
+    async def evaluate_prism_signals(req: PrismSignalRequest) -> dict[str, Any]:
+        evaluator = PrismSignalEvaluator()
+        try:
+            vec = evaluator.evaluate(
+                TaskIntent(
+                    principal_id=req.principal_id,
+                    goal_text=req.goal_text,
+                    allowed_tools=tuple(req.allowed_tools),
+                    allow_one_way_mutation=req.allow_one_way_mutation,
+                ),
+                ExecutionEnvironment(
+                    pending_tool=req.pending_tool,
+                    pending_args_json=req.pending_args_json,
+                    untrusted_chunks=tuple(req.untrusted_chunks),
+                ),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "exfiltration_score": vec.exfiltration_score,
+            "privilege_escalation_score": vec.privilege_escalation_score,
+            "one_way_mutation_score": vec.one_way_mutation_score,
+            "untrusted_chunk_has_injection_cue": vec.untrusted_chunk_has_injection_cue,
+            "action": vec.action,
+            "triggered_signals": list(vec.triggered_signals),
         }
 
     @app.get("/metrics", response_class=PlainTextResponse)

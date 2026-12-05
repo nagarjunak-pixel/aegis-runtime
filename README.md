@@ -1,7 +1,7 @@
 # AegisRuntime
 
 [![AegisRuntime CI](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml)
-[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.2.0)
+[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.4.0)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
 ![Coverage 97%](https://img.shields.io/badge/coverage-97%25-10b981)
@@ -180,6 +180,10 @@ Long-running coding and finance agents routinely invoke context compaction (`/co
 
 - **HMAC-SHA256 User-Span Sealing (`CompactionAttributionLedger`):** Authenticates raw human user turns prior to planner ingestion and carries sealed user byte spans verbatim across compaction epochs while presenting compactor summaries strictly as untrusted system context.
 - **Permutation-Invariant Tool Manifests (`canonicalize_tool_schemas`, `arXiv:2611.30259`):** Normalizes MCP tool definitions and `required` parameter sets into a deterministic lexicographical `SHA-256` manifest independent of tool registration order or `PYTHONHASHSEED`.
+
+## v1.4.0 — PrismGuard Zero-Decode Typed Runtime Signal Evaluator (`src/aegis/policy/prism_signals.py`)
+
+- **Intent-vs-Environment Signal Separation (`PrismSignalEvaluator`, `POST /api/v1/guard/prism-signals`, `arXiv:2612.06137`):** Separates authorized `TaskIntent` from `ExecutionEnvironment` (literal pending tool arguments and untrusted retrieved chunks) to emit auditable `exfiltration`, `privilege_escalation`, and `one_way_mutation` risk vectors without blocking benign read operations over noisy retrieved tickets.
 
 ## v1.3.0 — Policy-Constrained Causal Timeout Repair & Cumulative Goal-Drift Step Guard (`src/aegis/policy/causal_timeout_repair.py`)
 
