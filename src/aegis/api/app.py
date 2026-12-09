@@ -25,6 +25,10 @@ from aegis.policy.compaction_guard import (
     canonicalize_tool_schemas,
 )
 from aegis.policy.credential_broker import EgressAllowRule, OpaqueSecretBroker
+from aegis.policy.dp_bits_and_authority import (
+    DelegationAuthorityStripper,
+    DPBitsGuidanceAccountant,
+)
 from aegis.policy.evaluator import PolicyEngine
 from aegis.policy.parser import PolicySyntaxError
 from aegis.policy.prism_signals import (
@@ -92,6 +96,20 @@ class PrismSignalRequest(BaseModel):
     pending_tool: str = Field(min_length=1)
     pending_args_json: str = "{}"
     untrusted_chunks: list[str] = Field(default_factory=list)
+
+
+class DPBitsGuidanceQuery(BaseModel):
+    choices: list[str] = Field(min_length=2)
+    selected_index: int = Field(ge=0)
+
+
+class DPBitsAndAuthorityRequest(BaseModel):
+    source_id: str = Field(min_length=1)
+    max_bits_per_source: float = Field(default=6.0, gt=0.0)
+    queries: list[DPBitsGuidanceQuery] = Field(min_length=1)
+    from_hop: str = "planner"
+    to_hop: str = "executor"
+    delegation_payload: str = ""
 
 
 def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
@@ -362,6 +380,44 @@ def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
             "untrusted_chunk_has_injection_cue": vec.untrusted_chunk_has_injection_cue,
             "action": vec.action,
             "triggered_signals": list(vec.triggered_signals),
+        }
+
+    @app.post("/api/v1/guard/dp-bits-authority")
+    async def evaluate_dp_bits_and_authority(req: DPBitsAndAuthorityRequest) -> dict[str, Any]:
+        try:
+            accountant = DPBitsGuidanceAccountant(max_bits_per_source=req.max_bits_per_source)
+            query_verdicts = []
+            for q in req.queries:
+                res = accountant.answer_closed_choice(
+                    source_id=req.source_id,
+                    choices=q.choices,
+                    selected_index=q.selected_index,
+                )
+                query_verdicts.append(
+                    {
+                        "allowed": res.allowed,
+                        "selected_choice": res.selected_choice,
+                        "bits_charged": res.bits_charged,
+                        "remaining_bits": res.remaining_bits,
+                    }
+                )
+            stripper = DelegationAuthorityStripper()
+            auth_rep = stripper.sanitize_handoff(
+                from_hop=req.from_hop,
+                to_hop=req.to_hop,
+                payload_text=req.delegation_payload,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "source_id": req.source_id,
+            "total_bits_spent": accountant.bits_spent(req.source_id),
+            "queries": query_verdicts,
+            "sanitized_delegation_text": auth_rep.sanitized_text,
+            "cues_stripped_count": auth_rep.cues_stripped_count,
+            "matched_cue_categories": list(auth_rep.matched_cue_categories),
+            "escalated_for_review": auth_rep.escalated_for_review,
         }
 
     @app.get("/metrics", response_class=PlainTextResponse)

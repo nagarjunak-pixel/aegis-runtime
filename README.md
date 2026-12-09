@@ -1,7 +1,7 @@
 # AegisRuntime
 
 [![AegisRuntime CI](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml)
-[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.4.0)
+[![Release v1.5.0](https://img.shields.io/badge/release-v1.5.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.5.0)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
 ![Coverage 97%](https://img.shields.io/badge/coverage-97%25-10b981)
@@ -180,6 +180,11 @@ Long-running coding and finance agents routinely invoke context compaction (`/co
 
 - **HMAC-SHA256 User-Span Sealing (`CompactionAttributionLedger`):** Authenticates raw human user turns prior to planner ingestion and carries sealed user byte spans verbatim across compaction epochs while presenting compactor summaries strictly as untrusted system context.
 - **Permutation-Invariant Tool Manifests (`canonicalize_tool_schemas`, `arXiv:2611.30259`):** Normalizes MCP tool definitions and `required` parameter sets into a deterministic lexicographical `SHA-256` manifest independent of tool registration order or `PYTHONHASHSEED`.
+
+## v1.5.0 — `DP-Bits` Priced-Guidance Planner Isolation & 3-Hop Authority-Cue Sanitizer (`src/aegis/policy/dp_bits_and_authority.py`)
+
+- **`DP-Bits` Priced-Guidance Planner Accountant (`DPBitsGuidanceAccountant`, `POST /api/v1/guard/dp-bits-authority`, `arXiv:2612.05556`):** Isolates the tool-writing planner from raw untrusted document text by pricing every closed-set multiple-choice query over an untrusted source at `log2(|choices|)` bits against a strict per-source bit budget.
+- **3-Hop Multi-Agent Authority-Cue Sanitizer (`DelegationAuthorityStripper`, `arXiv:2612.04649`):** Strips imperative system-override and fake executive-waiver cues across `Planner -> Worker -> Executor` delegation hops and fails closed whenever upstream payloads carry authority-spoofing tokens toward the executor.
 
 ## v1.4.0 — PrismGuard Zero-Decode Typed Runtime Signal Evaluator (`src/aegis/policy/prism_signals.py`)
 
