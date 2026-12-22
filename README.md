@@ -1,7 +1,7 @@
 # AegisRuntime
 
 [![AegisRuntime CI](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml)
-[![Release v1.5.0](https://img.shields.io/badge/release-v1.5.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.5.0)
+[![Release v1.6.0](https://img.shields.io/badge/release-v1.6.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.6.0)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
 ![Coverage 97%](https://img.shields.io/badge/coverage-97%25-10b981)
@@ -180,6 +180,11 @@ Long-running coding and finance agents routinely invoke context compaction (`/co
 
 - **HMAC-SHA256 User-Span Sealing (`CompactionAttributionLedger`):** Authenticates raw human user turns prior to planner ingestion and carries sealed user byte spans verbatim across compaction epochs while presenting compactor summaries strictly as untrusted system context.
 - **Permutation-Invariant Tool Manifests (`canonicalize_tool_schemas`, `arXiv:2611.30259`):** Normalizes MCP tool definitions and `required` parameter sets into a deterministic lexicographical `SHA-256` manifest independent of tool registration order or `PYTHONHASHSEED`.
+
+## v1.6.0 — Compaction Livelock Breaker, Swarm Drift Budget & Evidence-Gated Memory (`src/aegis/policy/swarm_livelock_and_memory.py`)
+
+- **Compaction Livelock & Swarm Board Guard (`CompactionLivelockGuard`, `POST /api/v1/guard/swarm-livelock-memory`, `arXiv:2612.29384`):** Protects task-critical invariants via a bounded pinned working set (`max_pinned_tokens`), halts infinite `EVICT -> REACQUIRE -> COMPACT` thrashing loops (`LIVELOCK_HALTED`), and enforces hard shared-board message ceilings plus consecutive off-mandate chatter circuit breakers for multi-agent swarms.
+- **Evidence-Gated Memory Promotion (`EvidenceMemoryGate`, `arXiv:2612.27408`):** Blocks unverified model speculation, raw swarm chatter, tampered digests, and circular self-citations from poisoning persistent local, shared-swarm, or policy memory, emitting deterministic SHA-256 promotion receipts only when trusted cryptographic evidence thresholds are satisfied.
 
 ## v1.5.0 — `DP-Bits` Priced-Guidance Planner Isolation & 3-Hop Authority-Cue Sanitizer (`src/aegis/policy/dp_bits_and_authority.py`)
 

@@ -36,6 +36,14 @@ from aegis.policy.prism_signals import (
     PrismSignalEvaluator,
     TaskIntent,
 )
+from aegis.policy.swarm_livelock_and_memory import (
+    CompactionLivelockGuard,
+    EvidenceMemoryGate,
+    EvidenceRef,
+    EvidenceSourceKind,
+    MemoryScope,
+    MemoryWriteProposal,
+)
 from aegis.runtime import AegisRuntime
 from aegis.types import ActionIntent, PrincipalContext
 
@@ -110,6 +118,42 @@ class DPBitsAndAuthorityRequest(BaseModel):
     from_hop: str = "planner"
     to_hop: str = "executor"
     delegation_payload: str = ""
+
+
+class PinnedArtifactSpec(BaseModel):
+    artifact_id: str = Field(min_length=1)
+    token_cost: int = Field(gt=0)
+    reason: str = "task-invariant"
+
+
+class BoardTurnSpec(BaseModel):
+    agent_id: str = Field(min_length=1)
+    message_text: str
+
+
+class EvidenceRefSpec(BaseModel):
+    ref_id: str = Field(min_length=1)
+    source_kind: EvidenceSourceKind
+    artifact_sha256: str
+    summary: str = ""
+
+
+class SwarmLivelockMemoryRequest(BaseModel):
+    mandate_text: str = Field(min_length=1)
+    max_pinned_tokens: int = Field(default=8192, gt=0)
+    max_reacquire_cycles: int = Field(default=2, ge=1)
+    max_board_messages: int = Field(default=40, ge=1)
+    max_off_topic_streak: int = Field(default=3, ge=1)
+    pinned_artifacts: list[PinnedArtifactSpec] = Field(default_factory=list)
+    compaction_eviction_rounds: list[list[str]] = Field(default_factory=list)
+    reacquire_sequence: list[str] = Field(default_factory=list)
+    board_turns: list[BoardTurnSpec] = Field(default_factory=list)
+    claim_id: str = "claim-1"
+    claim_actor_id: str = "planner"
+    claim_scope: MemoryScope = "SHARED_SWARM"
+    claim_text: str = "Verified unit tests pass on release candidate."
+    evidence_refs: list[EvidenceRefSpec] = Field(default_factory=list)
+    known_artifact_hashes: dict[str, str] = Field(default_factory=dict)
 
 
 def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
@@ -418,6 +462,91 @@ def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
             "cues_stripped_count": auth_rep.cues_stripped_count,
             "matched_cue_categories": list(auth_rep.matched_cue_categories),
             "escalated_for_review": auth_rep.escalated_for_review,
+        }
+
+    @app.post("/api/v1/guard/swarm-livelock-memory")
+    async def evaluate_swarm_livelock_and_memory(
+        req: SwarmLivelockMemoryRequest,
+    ) -> dict[str, Any]:
+        try:
+            guard = CompactionLivelockGuard(
+                mandate_text=req.mandate_text,
+                max_pinned_tokens=req.max_pinned_tokens,
+                max_reacquire_cycles=req.max_reacquire_cycles,
+                max_board_messages=req.max_board_messages,
+                max_off_topic_streak=req.max_off_topic_streak,
+            )
+            for pin in req.pinned_artifacts:
+                guard.pin_artifact(pin.artifact_id, pin.token_cost, pin.reason)
+
+            livelock_verdict = guard.evaluate_livelock()
+            for idx, evictions in enumerate(req.compaction_eviction_rounds):
+                livelock_verdict = guard.record_compaction_evictions(evictions)
+                if idx < len(req.reacquire_sequence):
+                    livelock_verdict = guard.record_artifact_reacquire(req.reacquire_sequence[idx])
+            for extra_aid in req.reacquire_sequence[len(req.compaction_eviction_rounds) :]:
+                livelock_verdict = guard.record_artifact_reacquire(extra_aid)
+
+            board_verdicts: list[dict[str, Any]] = []
+            swarm_halted = False
+            for turn in req.board_turns:
+                bv = guard.record_board_turn(turn.agent_id, turn.message_text)
+                swarm_halted = swarm_halted or bv.halted
+                board_verdicts.append(
+                    {
+                        "agent_id": turn.agent_id,
+                        "allowed": bv.allowed,
+                        "halted": bv.halted,
+                        "total_messages": bv.total_messages,
+                        "off_topic_streak": bv.off_topic_streak,
+                        "mandate_overlap": bv.mandate_overlap,
+                        "reason": bv.reason,
+                    }
+                )
+
+            mem_gate = EvidenceMemoryGate(known_artifact_hashes=req.known_artifact_hashes)
+            mem_verdict = mem_gate.evaluate_write(
+                MemoryWriteProposal(
+                    claim_id=req.claim_id,
+                    actor_id=req.claim_actor_id,
+                    scope=req.claim_scope,
+                    claim_text=req.claim_text,
+                    evidence_refs=tuple(
+                        EvidenceRef(
+                            ref_id=e.ref_id,
+                            source_kind=e.source_kind,
+                            artifact_sha256=e.artifact_sha256,
+                            summary=e.summary,
+                        )
+                        for e in req.evidence_refs
+                    ),
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "livelock": {
+                "status": livelock_verdict.status,
+                "halted": livelock_verdict.halted,
+                "compaction_epoch": livelock_verdict.compaction_epoch,
+                "pinned_tokens": livelock_verdict.pinned_tokens,
+                "max_pinned_tokens": livelock_verdict.max_pinned_tokens,
+                "reacquire_counts": livelock_verdict.reacquire_counts,
+                "offending_artifacts": list(livelock_verdict.offending_artifacts),
+                "reason": livelock_verdict.reason,
+            },
+            "swarm_halted": swarm_halted,
+            "board_turns": board_verdicts,
+            "memory_gate": {
+                "allowed": mem_verdict.allowed,
+                "claim_id": mem_verdict.claim_id,
+                "scope": mem_verdict.scope,
+                "verified_evidence_count": mem_verdict.verified_evidence_count,
+                "required_evidence_count": mem_verdict.required_evidence_count,
+                "receipt_sha256": mem_verdict.receipt_sha256,
+                "rejected_reasons": list(mem_verdict.rejected_reasons),
+            },
         }
 
     @app.get("/metrics", response_class=PlainTextResponse)
