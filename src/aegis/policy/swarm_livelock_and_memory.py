@@ -194,7 +194,9 @@ class CompactionLivelockGuard:
     def pinned_ids(self) -> frozenset[str]:
         return frozenset(self._pinned.keys())
 
-    def pin_artifact(self, artifact_id: str, token_cost: int, reason: str = "task-invariant") -> PinnedArtifact:
+    def pin_artifact(
+        self, artifact_id: str, token_cost: int, reason: str = "task-invariant"
+    ) -> PinnedArtifact:
         """Pin a task-critical artifact so compaction cannot evict it."""
         aid = artifact_id.strip()
         if not aid:
@@ -208,7 +210,9 @@ class CompactionLivelockGuard:
                 f"Pinning '{aid}' ({token_cost} tokens) would exceed max_pinned_tokens "
                 f"({projected} > {self._max_pinned_tokens})."
             )
-        item = PinnedArtifact(artifact_id=aid, token_cost=token_cost, reason=reason.strip() or "task-invariant")
+        item = PinnedArtifact(
+            artifact_id=aid, token_cost=token_cost, reason=reason.strip() or "task-invariant"
+        )
         self._pinned[aid] = item
         return item
 
@@ -257,9 +261,7 @@ class CompactionLivelockGuard:
                 ),
             )
 
-        warn_ids = sorted(
-            aid for aid, cnt in self._reacquire_counts.items() if cnt >= 1
-        )
+        warn_ids = sorted(aid for aid, cnt in self._reacquire_counts.items() if cnt >= 1)
         if warn_ids:
             return LivelockVerdict(
                 status="PIN_RECOMMENDED",

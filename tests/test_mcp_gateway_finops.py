@@ -124,30 +124,94 @@ def test_gateway_rejects_wildcards_tampering_expiry_and_isolation() -> None:
     )
 
     tampered = tok_str[:-2] + ("AA" if not tok_str.endswith("AA") else "BB")
-    assert guard.verify_call(
-        tampered, tool_name="erp.read", scope="read", payload_bytes=10, tenant_id="t1", now=2005.0
-    ).reason_code == "BAD_SIGNATURE"
-    assert guard.verify_call(
-        "not-a-valid-token", tool_name="erp.read", scope="read", payload_bytes=10, tenant_id="t1", now=2005.0
-    ).reason_code == "MALFORMED_TOKEN"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.read", scope="read", payload_bytes=10, tenant_id="t2", now=2005.0
-    ).reason_code == "WRONG_TENANT"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.read", scope="read", payload_bytes=10, tenant_id="t1", now=1990.0
-    ).reason_code == "NOT_YET_VALID"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.read", scope="read", payload_bytes=10, tenant_id="t1", now=2060.0
-    ).reason_code == "EXPIRED"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.delete", scope="read", payload_bytes=10, tenant_id="t1", now=2005.0
-    ).reason_code == "TOOL_NOT_ALLOWED"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.read", scope="write", payload_bytes=10, tenant_id="t1", now=2005.0
-    ).reason_code == "SCOPE_NOT_ALLOWED"
-    assert guard.verify_call(
-        tok_str, tool_name="erp.read", scope="read", payload_bytes=500, tenant_id="t1", now=2005.0
-    ).reason_code == "PAYLOAD_TOO_LARGE"
+    assert (
+        guard.verify_call(
+            tampered,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=2005.0,
+        ).reason_code
+        == "BAD_SIGNATURE"
+    )
+    assert (
+        guard.verify_call(
+            "not-a-valid-token",
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=2005.0,
+        ).reason_code
+        == "MALFORMED_TOKEN"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t2",
+            now=2005.0,
+        ).reason_code
+        == "WRONG_TENANT"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=1990.0,
+        ).reason_code
+        == "NOT_YET_VALID"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=2060.0,
+        ).reason_code
+        == "EXPIRED"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.delete",
+            scope="read",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=2005.0,
+        ).reason_code
+        == "TOOL_NOT_ALLOWED"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.read",
+            scope="write",
+            payload_bytes=10,
+            tenant_id="t1",
+            now=2005.0,
+        ).reason_code
+        == "SCOPE_NOT_ALLOWED"
+    )
+    assert (
+        guard.verify_call(
+            tok_str,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=500,
+            tenant_id="t1",
+            now=2005.0,
+        ).reason_code
+        == "PAYLOAD_TOO_LARGE"
+    )
 
 
 def test_gateway_attenuation_enforces_strict_subset() -> None:
@@ -177,14 +241,17 @@ def test_gateway_attenuation_enforces_strict_subset() -> None:
     )
     assert child.parent_jti == parent.jti
     assert child.delegation_depth == 1
-    assert guard.verify_call(
-        child_str,
-        tool_name="erp.read",
-        scope="read",
-        payload_bytes=256,
-        tenant_id="tenant-z",
-        now=3020.0,
-    ).allowed is True
+    assert (
+        guard.verify_call(
+            child_str,
+            tool_name="erp.read",
+            scope="read",
+            payload_bytes=256,
+            tenant_id="tenant-z",
+            now=3020.0,
+        ).allowed
+        is True
+    )
 
     # Cannot escalate tool, scope, TTL, payload, uses, or delegation depth.
     with pytest.raises(ValueError, match="extra tools"):
@@ -253,15 +320,18 @@ def test_finops_governor_fanout_retries_tiering_and_reconciliation() -> None:
         )
     )
 
-    assert gov.admit_step(
-        "missing",
-        agent_id="root",
-        step_key="s0",
-        model_tier="compact",
-        est_input_tokens=100,
-        est_output_tokens=50,
-        est_cost_usd=0.01,
-    ).reason_code == "UNKNOWN_WORKFLOW"
+    assert (
+        gov.admit_step(
+            "missing",
+            agent_id="root",
+            step_key="s0",
+            model_tier="compact",
+            est_input_tokens=100,
+            est_output_tokens=50,
+            est_cost_usd=0.01,
+        ).reason_code
+        == "UNKNOWN_WORKFLOW"
+    )
 
     d1 = gov.admit_step(
         "wf-101",
@@ -328,26 +398,32 @@ def test_finops_governor_fanout_retries_tiering_and_reconciliation() -> None:
     assert d_depth.reason_code == "SPAWN_DEPTH_EXCEEDED"
 
     # Admit child-2, then block child-3 via fan-out cap.
-    assert gov.admit_step(
-        "wf-101",
-        agent_id="child-2",
-        parent_agent_id="root",
-        step_key="verify",
-        model_tier="standard",
-        est_input_tokens=500,
-        est_output_tokens=300,
-        est_cost_usd=0.08,
-    ).allowed is True
-    assert gov.admit_step(
-        "wf-101",
-        agent_id="child-3",
-        parent_agent_id="root",
-        step_key="extra",
-        model_tier="compact",
-        est_input_tokens=100,
-        est_output_tokens=100,
-        est_cost_usd=0.01,
-    ).reason_code == "FANOUT_CAP_EXCEEDED"
+    assert (
+        gov.admit_step(
+            "wf-101",
+            agent_id="child-2",
+            parent_agent_id="root",
+            step_key="verify",
+            model_tier="standard",
+            est_input_tokens=500,
+            est_output_tokens=300,
+            est_cost_usd=0.08,
+        ).allowed
+        is True
+    )
+    assert (
+        gov.admit_step(
+            "wf-101",
+            agent_id="child-3",
+            parent_agent_id="root",
+            step_key="extra",
+            model_tier="compact",
+            est_input_tokens=100,
+            est_output_tokens=100,
+            est_cost_usd=0.01,
+        ).reason_code
+        == "FANOUT_CAP_EXCEEDED"
+    )
 
     # Retry breaker blocks second retry on the same step_key.
     gov.reconcile_step(
@@ -360,37 +436,46 @@ def test_finops_governor_fanout_retries_tiering_and_reconciliation() -> None:
         is_tool_call=True,
         task_completed=True,
     )
-    assert gov.admit_step(
-        "wf-101",
-        agent_id="child-2",
-        parent_agent_id="root",
-        step_key="verify",
-        model_tier="compact",
-        est_input_tokens=200,
-        est_output_tokens=100,
-        est_cost_usd=0.02,
-        is_retry=True,
-    ).reason_code == "RETRY_LIMIT_EXCEEDED"
+    assert (
+        gov.admit_step(
+            "wf-101",
+            agent_id="child-2",
+            parent_agent_id="root",
+            step_key="verify",
+            model_tier="compact",
+            est_input_tokens=200,
+            est_output_tokens=100,
+            est_cost_usd=0.02,
+            is_retry=True,
+        ).reason_code
+        == "RETRY_LIMIT_EXCEEDED"
+    )
 
     # Cost and token ceiling enforcement.
-    assert gov.admit_step(
-        "wf-101",
-        agent_id="root",
-        step_key="huge",
-        model_tier="compact",
-        est_input_tokens=9000,
-        est_output_tokens=500,
-        est_cost_usd=0.10,
-    ).reason_code == "TOKEN_BUDGET_EXCEEDED"
-    assert gov.admit_step(
-        "wf-101",
-        agent_id="root",
-        step_key="pricey",
-        model_tier="compact",
-        est_input_tokens=100,
-        est_output_tokens=100,
-        est_cost_usd=0.95,
-    ).reason_code == "COST_BUDGET_EXCEEDED"
+    assert (
+        gov.admit_step(
+            "wf-101",
+            agent_id="root",
+            step_key="huge",
+            model_tier="compact",
+            est_input_tokens=9000,
+            est_output_tokens=500,
+            est_cost_usd=0.10,
+        ).reason_code
+        == "TOKEN_BUDGET_EXCEEDED"
+    )
+    assert (
+        gov.admit_step(
+            "wf-101",
+            agent_id="root",
+            step_key="pricey",
+            model_tier="compact",
+            est_input_tokens=100,
+            est_output_tokens=100,
+            est_cost_usd=0.95,
+        ).reason_code
+        == "COST_BUDGET_EXCEEDED"
+    )
 
     ledger = gov.snapshot("wf-101")
     assert ledger.total_tokens == 2300

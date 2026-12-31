@@ -80,7 +80,9 @@ def test_swarm_board_off_topic_streak_and_total_message_budget() -> None:
         max_off_topic_streak=3,
         min_mandate_overlap=0.15,
     )
-    on_topic = guard.record_board_turn("worker-1", "Benchmarking matrix kernel latency after tiling.")
+    on_topic = guard.record_board_turn(
+        "worker-1", "Benchmarking matrix kernel latency after tiling."
+    )
     assert on_topic.allowed is True
     assert on_topic.off_topic_streak == 0
 

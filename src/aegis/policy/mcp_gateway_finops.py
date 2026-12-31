@@ -411,21 +411,59 @@ class StatelessMCPGatewayGuard:
         remaining_uses = token.max_uses - used
 
         if token.tenant_id != tenant_id:
-            return _deny("WRONG_TENANT", "Token tenant does not match request tenant.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "WRONG_TENANT",
+                "Token tenant does not match request tenant.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if token.jti in self._revoked:
-            return _deny("REVOKED_JTI", "Capability token has been revoked.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "REVOKED_JTI",
+                "Capability token has been revoked.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if token.issued_at > check_time + self._clock_skew_seconds:
-            return _deny("NOT_YET_VALID", "Token issued_at is ahead of gateway clock skew.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "NOT_YET_VALID",
+                "Token issued_at is ahead of gateway clock skew.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if remaining_ttl <= 0.0:
             return _deny("EXPIRED", "Capability token has expired.", token, 0.0, remaining_uses)
         if tool_name not in token.allowed_tools:
-            return _deny("TOOL_NOT_ALLOWED", f"Tool {tool_name!r} is not in token allowlist.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "TOOL_NOT_ALLOWED",
+                f"Tool {tool_name!r} is not in token allowlist.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if scope not in token.allowed_scopes:
-            return _deny("SCOPE_NOT_ALLOWED", f"Scope {scope!r} is not granted by token.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "SCOPE_NOT_ALLOWED",
+                f"Scope {scope!r} is not granted by token.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if payload_bytes > token.max_payload_bytes:
-            return _deny("PAYLOAD_TOO_LARGE", "Tool payload exceeds token byte ceiling.", token, remaining_ttl, remaining_uses)
+            return _deny(
+                "PAYLOAD_TOO_LARGE",
+                "Tool payload exceeds token byte ceiling.",
+                token,
+                remaining_ttl,
+                remaining_uses,
+            )
         if remaining_uses <= 0:
-            return _deny("USES_EXHAUSTED", "Capability token use count exhausted.", token, remaining_ttl, 0)
+            return _deny(
+                "USES_EXHAUSTED", "Capability token use count exhausted.", token, remaining_ttl, 0
+            )
 
         if consume_use:
             self._uses[token.jti] = used + 1
@@ -747,14 +785,10 @@ class MultiAgentFinOpsGovernor:
             else state.total_cost_usd
         )
         frontier_share = (
-            state.frontier_cost_usd / state.total_cost_usd
-            if state.total_cost_usd > 0.0
-            else 0.0
+            state.frontier_cost_usd / state.total_cost_usd if state.total_cost_usd > 0.0 else 0.0
         )
         retry_waste = (
-            state.retry_cost_usd / state.total_cost_usd
-            if state.total_cost_usd > 0.0
-            else 0.0
+            state.retry_cost_usd / state.total_cost_usd if state.total_cost_usd > 0.0 else 0.0
         )
         return WorkflowCostLedger(
             workflow_id=workflow_id,
