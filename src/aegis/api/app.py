@@ -30,6 +30,13 @@ from aegis.policy.dp_bits_and_authority import (
     DPBitsGuidanceAccountant,
 )
 from aegis.policy.evaluator import PolicyEngine
+from aegis.policy.mcp_gateway_finops import (
+    CapabilityScope,
+    FinOpsBudgetPolicy,
+    ModelTier,
+    MultiAgentFinOpsGovernor,
+    StatelessMCPGatewayGuard,
+)
 from aegis.policy.parser import PolicySyntaxError
 from aegis.policy.prism_signals import (
     ExecutionEnvironment,
@@ -154,6 +161,35 @@ class SwarmLivelockMemoryRequest(BaseModel):
     claim_text: str = "Verified unit tests pass on release candidate."
     evidence_refs: list[EvidenceRefSpec] = Field(default_factory=list)
     known_artifact_hashes: dict[str, str] = Field(default_factory=dict)
+
+
+class MCPGatewayFinOpsRequest(BaseModel):
+    tenant_id: str = Field(min_length=1)
+    agent_id: str = Field(min_length=1)
+    acting_principal: str = Field(min_length=1)
+    allowed_tools: list[str] = Field(min_length=1)
+    allowed_scopes: list[CapabilityScope] = Field(min_length=1)
+    requested_tool: str = Field(min_length=1)
+    requested_scope: CapabilityScope
+    payload_bytes: int = Field(default=256, ge=0)
+    ttl_seconds: float = Field(default=120.0, gt=0.0, le=300.0)
+    max_payload_bytes: int = Field(default=32768, gt=0)
+    max_uses: int = Field(default=5, ge=1)
+    workflow_id: str = Field(default="wf-1", min_length=1)
+    max_total_tokens: int = Field(default=10000, gt=0)
+    max_total_cost_usd: float = Field(default=1.0, gt=0.0)
+    max_tool_calls: int = Field(default=10, ge=0)
+    max_spawn_depth: int = Field(default=3, ge=0)
+    max_children_per_parent: int = Field(default=4, ge=0)
+    max_retries_per_step: int = Field(default=2, ge=0)
+    frontier_cost_ratio_cap: float = Field(default=0.60, ge=0.0, le=1.0)
+    soft_downgrade_ratio: float = Field(default=0.25, ge=0.0, le=1.0)
+    step_key: str = Field(default="step-1", min_length=1)
+    model_tier: ModelTier = "compact"
+    est_input_tokens: int = Field(default=500, ge=0)
+    est_output_tokens: int = Field(default=200, ge=0)
+    est_cost_usd: float = Field(default=0.05, ge=0.0)
+    auto_downgrade_frontier: bool = True
 
 
 def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
@@ -546,6 +582,81 @@ def create_app(runtime: AegisRuntime | None = None) -> FastAPI:
                 "required_evidence_count": mem_verdict.required_evidence_count,
                 "receipt_sha256": mem_verdict.receipt_sha256,
                 "rejected_reasons": list(mem_verdict.rejected_reasons),
+            },
+        }
+
+    @app.post("/api/v1/guard/mcp-gateway-finops")
+    async def evaluate_mcp_gateway_finops(
+        req: MCPGatewayFinOpsRequest,
+    ) -> dict[str, Any]:
+        import secrets as _secrets
+
+        try:
+            gateway = StatelessMCPGatewayGuard(_secrets.token_bytes(32))
+            token_str, _ = gateway.issue_token(
+                tenant_id=req.tenant_id,
+                agent_id=req.agent_id,
+                acting_principal=req.acting_principal,
+                allowed_tools=req.allowed_tools,
+                allowed_scopes=req.allowed_scopes,
+                ttl_seconds=req.ttl_seconds,
+                max_payload_bytes=req.max_payload_bytes,
+                max_uses=req.max_uses,
+            )
+            gw_decision = gateway.verify_call(
+                token_str,
+                tool_name=req.requested_tool,
+                scope=req.requested_scope,
+                payload_bytes=req.payload_bytes,
+                tenant_id=req.tenant_id,
+            )
+            governor = MultiAgentFinOpsGovernor()
+            governor.register_workflow(
+                FinOpsBudgetPolicy(
+                    workflow_id=req.workflow_id,
+                    max_total_tokens=req.max_total_tokens,
+                    max_total_cost_usd=req.max_total_cost_usd,
+                    max_tool_calls=req.max_tool_calls,
+                    max_spawn_depth=req.max_spawn_depth,
+                    max_children_per_parent=req.max_children_per_parent,
+                    max_retries_per_step=req.max_retries_per_step,
+                    frontier_cost_ratio_cap=req.frontier_cost_ratio_cap,
+                    soft_downgrade_ratio=req.soft_downgrade_ratio,
+                )
+            )
+            finops_decision = governor.admit_step(
+                req.workflow_id,
+                agent_id=req.agent_id,
+                step_key=req.step_key,
+                model_tier=req.model_tier,
+                est_input_tokens=req.est_input_tokens,
+                est_output_tokens=req.est_output_tokens,
+                est_cost_usd=req.est_cost_usd,
+                auto_downgrade_frontier=req.auto_downgrade_frontier,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "gateway": {
+                "allowed": gw_decision.allowed,
+                "reason_code": gw_decision.reason_code,
+                "jti": gw_decision.jti,
+                "remaining_ttl_s": gw_decision.remaining_ttl_s,
+                "uses_remaining": gw_decision.uses_remaining,
+                "audit_digest": gw_decision.audit_digest,
+                "detail": gw_decision.detail,
+            },
+            "finops": {
+                "allowed": finops_decision.allowed,
+                "reason_code": finops_decision.reason_code,
+                "recommended_tier": finops_decision.recommended_tier,
+                "projected_tokens": finops_decision.projected_tokens,
+                "projected_cost_usd": finops_decision.projected_cost_usd,
+                "remaining_tokens": finops_decision.remaining_tokens,
+                "remaining_cost_usd": finops_decision.remaining_cost_usd,
+                "frontier_share": finops_decision.frontier_share,
+                "detail": finops_decision.detail,
             },
         }
 

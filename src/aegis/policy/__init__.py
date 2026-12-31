@@ -17,6 +17,19 @@ from aegis.policy.credential_broker import (
     PolicyDiffProposal,
 )
 from aegis.policy.evaluator import PolicyEngine
+from aegis.policy.mcp_gateway_finops import (
+    AdmissionDecision,
+    CapabilityScope,
+    FinOpsBudgetPolicy,
+    FinOpsReasonCode,
+    GatewayDecision,
+    GatewayReasonCode,
+    MCPCapabilityToken,
+    ModelTier,
+    MultiAgentFinOpsGovernor,
+    StatelessMCPGatewayGuard,
+    WorkflowCostLedger,
+)
 from aegis.policy.parser import PolicySyntaxError, compile_policy
 from aegis.policy.swarm_livelock_and_memory import (
     CompactionLivelockGuard,
@@ -35,6 +48,8 @@ from aegis.policy.taint import TaintAnalyzer, TaintViolationError
 
 __all__ = [
     "ActorCapabilityVerdict",
+    "AdmissionDecision",
+    "CapabilityScope",
     "CompactedSessionBundle",
     "CompactionAttributionLedger",
     "CompactionAuthVerdict",
@@ -45,12 +60,19 @@ __all__ = [
     "EvidenceRef",
     "EvidenceSourceKind",
     "ExprNode",
+    "FinOpsBudgetPolicy",
+    "FinOpsReasonCode",
+    "GatewayDecision",
+    "GatewayReasonCode",
     "LivelockStatus",
     "LivelockVerdict",
+    "MCPCapabilityToken",
     "MemoryGateVerdict",
     "MemoryScope",
     "MemoryWriteProposal",
+    "ModelTier",
     "MultiActorCapabilitySession",
+    "MultiAgentFinOpsGovernor",
     "OpaqueSecretBroker",
     "PinnedArtifact",
     "PolicyDiffProposal",
@@ -60,9 +82,11 @@ __all__ = [
     "PolicySyntaxError",
     "RuleEffect",
     "SealedUserSpan",
+    "StatelessMCPGatewayGuard",
     "SwarmBudgetVerdict",
     "TaintAnalyzer",
     "TaintViolationError",
+    "WorkflowCostLedger",
     "canonicalize_tool_schemas",
     "compile_policy",
 ]

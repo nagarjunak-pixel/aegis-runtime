@@ -1,7 +1,7 @@
 # AegisRuntime
 
 [![AegisRuntime CI](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/actions/workflows/ci.yml)
-[![Release v1.6.0](https://img.shields.io/badge/release-v1.6.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.6.0)
+[![Release v1.7.0](https://img.shields.io/badge/release-v1.7.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/aegis-runtime/releases/tag/v1.7.0)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
 ![Coverage 97%](https://img.shields.io/badge/coverage-97%25-10b981)
@@ -180,6 +180,11 @@ Long-running coding and finance agents routinely invoke context compaction (`/co
 
 - **HMAC-SHA256 User-Span Sealing (`CompactionAttributionLedger`):** Authenticates raw human user turns prior to planner ingestion and carries sealed user byte spans verbatim across compaction epochs while presenting compactor summaries strictly as untrusted system context.
 - **Permutation-Invariant Tool Manifests (`canonicalize_tool_schemas`, `arXiv:2611.30259`):** Normalizes MCP tool definitions and `required` parameter sets into a deterministic lexicographical `SHA-256` manifest independent of tool registration order or `PYTHONHASHSEED`.
+
+## v1.7.0 — Stateless MCP Gateway Capability Guard & Multi-Agent FinOps Governor (`src/aegis/policy/mcp_gateway_finops.py`)
+
+- **Stateless MCP Gateway Capability Guard (`StatelessMCPGatewayGuard`, `POST /api/v1/guard/mcp-gateway-finops`):** Replaces shared static API keys across stateless MCP estates with HMAC-SHA256 signed, short-lived, wildcard-free capability tokens bound to exact tool names, capability scopes, tenant ID, payload ceiling, TTL cap, and bounded use counts. Supports strict subset-only delegation attenuation (`attenuate_token`), instant `jti` revocation, and deterministic SHA-256 audit digests.
+- **Multi-Agent FinOps Fan-Out Governor (`MultiAgentFinOpsGovernor`):** Enforces pre-execution workflow token, cost, tool-call, spawn-depth, fan-out, and retry-storm caps, automatically routing excess frontier-tier spend to compact models when budget utilization passes `soft_downgrade_ratio` and reconciling actual cost-per-completed-task and retry-waste ratios.
 
 ## v1.6.0 — Compaction Livelock Breaker, Swarm Drift Budget & Evidence-Gated Memory (`src/aegis/policy/swarm_livelock_and_memory.py`)
 
